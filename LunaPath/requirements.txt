@@ -1,0 +1,7 @@
+numpy
+pandas
+matplotlib
+rasterio
+
+streamlit>=1.52,<2
+streamlit-image-coordinates==0.4.1
