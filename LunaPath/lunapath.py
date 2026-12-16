@@ -28,3 +28,29 @@ def load_terrain():
         slope=slp.read(1,masked=True).astype(float).filled(np.nan)
 
     return elevation,slope
+
+def prepare(elevation,slope,row,col,size=100,limit=20,weight=2):
+    if size<1 or row<0 or col<0 or row+size>slope.shape[0] or col+size>slope.shape[1]:
+        raise ValueError('Crop outside terrain')
+    if not 0<limit<=90 or weight<0 or not np.isfinite(weight):
+        raise ValueError('Invalid slope limit or weight')
+    elev=elevation[row:row+size,col:col+size]
+    slp=slope[row:row+size,col:col+size]
+    blocked=(~np.isfinite(elev))|(~np.isfinite(slp))|(slp<0)|(slp>limit)
+    grid=blocked.astype(int)
+    cost=5*(1+weight*slp/limit)
+    cost[blocked]=np.inf
+    return elev,slp,grid,cost
+
+def valid(grid,state):
+    r,c=state
+    return 0<=r<grid.shape[0] and 0<=c<grid.shape[1] and grid[r,c]==0
+
+def neighbors(grid,state):
+    r,c=state
+    result=[]
+    for dr,dc in [(0,1),(1,0),(0,-1),(-1,0)]:
+        node=(r+dr,c+dc)
+        if valid(grid,node):
+            result.append(node)
+    return result
