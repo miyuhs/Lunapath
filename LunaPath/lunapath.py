@@ -11,12 +11,10 @@ ROOT=Path(__file__).resolve().parent
 ALGORITHMS=['BFS','UCS','Greedy','A*']
 
 def load_terrain(folder=ROOT/'data'):
-    files=list(Path(folder).glob('*.tif*'))
-    surf=[f for f in files if '5mpp_surf' in f.name]
-    slp=[f for f in files if '5mpp_slp' in f.name and 'slperr' not in f.name]
-    if len(surf)!=1 or len(slp)!=1:
-        raise ValueError('Place one Site01 elevation and one slope TIFF in data/.')
-    with rasterio.open(surf[0]) as a,rasterio.open(slp[0]) as b:
+    surf=Path(folder)/'Site01_final_adj_5mpp_surf.tiff'
+    slp=Path(folder)/'Site01_final_adj_5mpp_slp (1).tiff'
+
+    with rasterio.open(surf) as a,rasterio.open(slp) as b:
         if (a.shape,a.transform,a.crs)!=(b.shape,b.transform,b.crs):
             raise ValueError('Rasters do not align')
         if a.res!=(5,5) or a.transform.b!=0 or a.transform.d!=0:
