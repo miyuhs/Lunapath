@@ -54,3 +54,35 @@ def neighbors(grid,state):
         if valid(grid,node):
             result.append(node)
     return result
+
+def heuristic(node,goal):
+    return 5*(abs(node[0]-goal[0])+abs(node[1]-goal[1]))
+
+def reconstruct(parent,goal):
+    path=[]
+    node=goal
+    while node is not None:
+        path.append(node)
+        node=parent[node]
+    return path[::-1]
+
+def greedy(grid,cost,start,goal):
+    open_list=[start]
+    parent={start:None}
+    explored=[]
+    h={start:heuristic(start,goal)}
+    while open_list:
+        best_node=open_list[0]
+        for node in open_list:
+            if h[node]<h[best_node]:
+                best_node=node
+        open_list.remove(best_node)
+        explored.append(best_node)
+        if best_node==goal:
+            return reconstruct(parent,goal),explored
+        for child in neighbors(grid,best_node):
+            if child not in parent:
+                parent[child]=best_node
+                h[child]=heuristic(child,goal)
+                open_list.append(child)
+    return [],explored
