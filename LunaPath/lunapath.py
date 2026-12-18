@@ -66,6 +66,21 @@ def reconstruct(parent,goal):
         node=parent[node]
     return path[::-1]
 
+def bfs(grid,cost,start,goal):
+    queue=[start]
+    parent={start:None}
+    explored=[]
+    while queue:
+        node=queue.pop(0)
+        explored.append(node)
+        if node==goal:
+            return reconstruct(parent,goal),explored
+        for child in neighbors(grid,node):
+            if child not in parent:
+                parent[child]=node
+                queue.append(child)
+    return [],explored
+
 def greedy(grid,cost,start,goal):
     open_list=[start]
     parent={start:None}
@@ -85,4 +100,29 @@ def greedy(grid,cost,start,goal):
                 parent[child]=best_node
                 h[child]=heuristic(child,goal)
                 open_list.append(child)
+    return [],explored
+
+def ucs(grid,cost,start,goal):
+    open_list=[start]
+    visited=set()
+    explored=[]
+    g={start:0}
+    parent={start:None}
+    while open_list:
+        best_node=open_list[0]
+        for node in open_list:
+            if g[node]<g[best_node]:
+                best_node=node
+        open_list.remove(best_node)
+        explored.append(best_node)
+        if best_node==goal:
+            return reconstruct(parent,goal),explored
+        visited.add(best_node)
+        for child in neighbors(grid,best_node):
+            new_cost=g[best_node]+cost[child]
+            if child not in visited and (child not in g or new_cost<g[child]):
+                if child not in g:
+                    open_list.append(child)
+                g[child]=new_cost
+                parent[child]=best_node
     return [],explored
