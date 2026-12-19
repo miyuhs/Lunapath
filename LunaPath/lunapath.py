@@ -131,11 +131,23 @@ def check_results(grid,cost,start,goal,results):
     assert len({r['found'] for r in results})==1
     for result in results:
         path=result['path']
-        if path:
-            assert path[0]==start and path[-1]==goal
-            assert all(valid(grid,p) for p in path)
-            assert all(b in neighbors(grid,a) for a,b in zip(path,path[1:]))
-            assert np.isclose(result['path_cost'],sum(cost[p] for p in path[1:]))
+        assert bool(path)==result['found']
+        if not path:
+            continue
+
+        assert path[0]==start
+        assert path[-1]==goal
+        assert valid(grid,start)
+
+        total_cost=0
+        for i in range(1,len(path)):
+            previous=path[i-1]
+            current=path[i]
+            assert current in neighbors(grid,previous)
+            total_cost+=cost[current]
+
+        assert np.isclose(result['path_cost'],total_cost)
+        assert results[0]['distance_m']<=result['distance_m']
+
     if results[0]['found']:
         assert np.isclose(results[1]['path_cost'],results[3]['path_cost'])
-        assert all(results[0]['distance_m']<=r['distance_m'] for r in results)
