@@ -151,3 +151,47 @@ def check_results(grid,cost,start,goal,results):
 
     if results[0]['found']:
         assert np.isclose(results[1]['path_cost'],results[3]['path_cost'])
+
+def benchmark(elevation,slope,pairs=10,seed=211):
+    rng=random.Random(seed)
+    records=[]
+    for category,row,col in select_regions(elevation,slope,seed):
+        _,_,grid,cost=prepare(elevation,slope,row,col)
+        free=[tuple(map(int,p)) for p in np.argwhere(grid==0)]
+        for trial in range(pairs):
+            start,goal=rng.sample(free,2)
+            results=compare(grid,cost,start,goal)
+            check_results(grid,cost,start,goal,results)
+            for record in table(results).to_dict('records'):
+                record.update(category=category,row=row,col=col,trial=trial,start_row=start[0],start_col=start[1],goal_row=goal[0],goal_col=goal[1],blocked_pct=100*grid.mean(),limit=20,weight=2,size=100)
+                records.append(record)
+    return pd.DataFrame(records)
+
+def summary(df):
+    return df.groupby('algorithm').agg(runs=('found','size'),success_rate=('found','mean'),mean_cost=('path_cost','mean'),mean_distance=('distance_m','mean'),mean_expanded=('expanded','mean'),mean_ms=('runtime_ms','mean')).round(3)
+
+if __name__=='__main__':
+    out=Path('results')
+    if 'select_regions' not in globals() or 'compare' not in globals():
+        print('Showing saved results. The search and region helpers are needed to rerun the benchmark.')
+        print(summary(pd.read_csv(out/'benchmark.csv')))
+        raise SystemExit
+
+    elevation,slope=load_terrain()
+    out.mkdir(exist_ok=True)
+    df=benchmark(elevation,slope)
+    df.to_csv(out/'benchmark.csv',index=False)
+    print(summary(df))
+    if 'plot_routes' not in globals():
+        raise SystemExit
+    for category,row,col in select_regions(elevation,slope):
+        if category!='moderate':continue
+        elev,slp,grid,cost=prepare(elevation,slope,row,col)
+        free=[tuple(map(int,p)) for p in np.argwhere(grid==0)]
+        start,goal=free[0],free[-1]
+        results=compare(grid,cost,start,goal)
+        if results[0]['found']:break
+    check_results(grid,cost,start,goal,results)
+    table(results).to_csv(out/'example.csv',index=False)
+    plot_routes(elev,slp,grid,start,goal,results).savefig(out/'example_routes.png',dpi=150)
+    print('Example crop:',row,col,'start:',start,'goal:',goal)
