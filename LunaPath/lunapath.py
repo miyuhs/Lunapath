@@ -127,6 +127,59 @@ def ucs(grid,cost,start,goal):
                 parent[child]=best_node
     return [],explored
 
+def astar(grid,cost,start,goal):
+    open_list=[start]
+    visited=set()
+    explored=[]
+    g={start:0}
+    h={start:heuristic(start,goal)}
+    parent={start:None}
+    while open_list:
+        best_node=open_list[0]
+        for node in open_list:
+            if g[node]+h[node]<g[best_node]+h[best_node]:
+                best_node=node
+        open_list.remove(best_node)
+        explored.append(best_node)
+        if best_node==goal:
+            return reconstruct(parent,goal),explored
+        visited.add(best_node)
+        for child in neighbors(grid,best_node):
+            new_cost=g[best_node]+cost[child]
+            if child not in visited and (child not in g or new_cost<g[child]):
+                if child not in g:
+                    open_list.append(child)
+                    h[child]=heuristic(child,goal)
+                g[child]=new_cost
+                parent[child]=best_node
+    return [],explored
+
+def run_search(name, grid, cost, start, goal):
+    if not valid(grid, start) or not valid(grid, goal):
+        raise ValueError('Start and goal must be traversable')
+
+    functions = {'BFS': bfs, 'UCS': ucs, 'Greedy': greedy, 'A*': astar}
+
+    t = time.perf_counter()
+    path, explored = functions[name](grid, cost, start, goal)
+    elapsed = time.perf_counter() - t
+
+    result = dict(algorithm=name, found=bool(path), distance_m=None,
+                  path_cost=None, expanded=len(explored),
+                  runtime_ms=elapsed * 1000, path=path, explored=explored)
+
+    if path:
+        result['distance_m'] = 5 * (len(path) - 1)
+        result['path_cost'] = float(sum(cost[p] for p in path[1:]))
+
+    return result
+
+def compare(grid,cost,start,goal):
+    return [run_search(name,grid,cost,start,goal) for name in ALGORITHMS]
+
+def table(results):
+    return pd.DataFrame([{k:v for k,v in r.items() if k not in ('path','explored')} for r in results])
+
 def check_results(grid,cost,start,goal,results):
     assert len({r['found'] for r in results})==1
     for result in results:
