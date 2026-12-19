@@ -180,6 +180,46 @@ def compare(grid,cost,start,goal):
 def table(results):
     return pd.DataFrame([{k:v for k,v in r.items() if k not in ('path','explored')} for r in results])
 
+def plot_routes(elev,slope,grid,start,goal,results):
+    fig,axes=plt.subplots(2,3,figsize=(13,8),constrained_layout=True)
+    im=axes[0,0].imshow(elev,cmap='terrain')
+    fig.colorbar(im,ax=axes[0,0],label='Elevation (m)',shrink=.8)
+    axes[0,0].set_title('NASA elevation')
+    im=axes[0,1].imshow(slope,cmap='viridis',vmin=0)
+    fig.colorbar(im,ax=axes[0,1],label='Slope (degrees)',shrink=.8)
+    axes[0,1].set_title('NASA slope')
+    for ax,result in zip([axes[0,2],*axes[1]],results):
+        ax.imshow(grid,cmap='gray_r',vmin=0,vmax=1)
+        explored=result['explored']
+        if explored:
+            ax.scatter([p[1] for p in explored],[p[0] for p in explored],s=2,c='skyblue',alpha=.45)
+        path=result['path']
+        if path:
+            ax.plot([p[1] for p in path],[p[0] for p in path],color='darkgreen',linewidth=1.5)
+        ax.scatter([start[1],goal[1]],[start[0],goal[0]],c=['green','red'],s=35,edgecolors='white')
+        ax.set_title(f"{result['algorithm']} | {result['expanded']} visited"+(' | no route' if not path else ''))
+    for ax in axes.flat:
+        ax.set_xlabel('Column');ax.set_ylabel('Row')
+    fig.suptitle('LunaPath | black: blocked • blue: explored • green: route • red: goal')
+    return fig
+
+def select_regions(elevation, slope, seed=211):
+    rng = random.Random(seed)
+    groups = {'easy': [], 'moderate': [], 'difficult': [], 'extreme': []}
+    for row in range(0, slope.shape[0] - 99, 100):
+        for col in range(0, slope.shape[1] - 99, 100):
+            _, _, grid, _ = prepare(elevation, slope, row, col)
+            pct = 100 * grid.mean()
+            category = 'easy' if pct < 5 else 'moderate' if pct < 20 else 'difficult' if pct < 50 else 'extreme'
+            if np.count_nonzero(grid == 0) >= 2:
+                groups[category].append((row, col))
+
+    selected = []
+    for category, cells in groups.items():
+        for row, col in rng.sample(cells, min(5, len(cells))):
+            selected.append((category, row, col))
+    return selected
+
 def check_results(grid,cost,start,goal,results):
     assert len({r['found'] for r in results})==1
     for result in results:
