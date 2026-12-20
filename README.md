@@ -4,13 +4,15 @@ LunaPath compares BFS, UCS, Greedy Best-First Search and A* on lunar terrain at 
 
 ## Run locally
 
-Use Python 3.10 or newer. From the repository root, run the following commands.
+Use Python 3.10 or newer. Activate your Python environment and run these commands from the repository root.
 
 ```sh
 cd LunaPath
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
+
+For later launches, run `python -m streamlit run app.py` from the `LunaPath` directory. Running `python app.py` directly will not start the server.
 
 In the sidebar, choose the top-left row and column, grid size, slope limit and penalty. Select **Load terrain** to apply the settings. The entire square must fit within the 3200 by 3200 grid.
 

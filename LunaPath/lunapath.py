@@ -20,9 +20,11 @@ def load_terrain():
             raise ValueError('Expected north-up 5 m pixels')
         transform=surf.transform
         crs=surf.crs
+        #replaces missing elevations with nan
         elevation=surf.read(1,masked=True).astype(float).filled(np.nan)
 
     with rasterio.open(slp_file) as slp:
+        #checks that both maps cover the same grid
         if slp.shape!=elevation.shape or slp.transform!=transform or slp.crs!=crs:
             raise ValueError('Rasters do not align')
         slope=slp.read(1,masked=True).astype(float).filled(np.nan)
@@ -30,14 +32,17 @@ def load_terrain():
     return elevation,slope
 
 def prepare(elevation,slope,row,col,size=100,limit=20,weight=2):
+    #checks grid boundaries using the crop size
     if size<1 or row<0 or col<0 or row+size>slope.shape[0] or col+size>slope.shape[1]:
         raise ValueError('Crop outside terrain')
     if not 0<limit<=90 or weight<0 or not np.isfinite(weight):
         raise ValueError('Invalid slope limit or weight')
     elev=elevation[row:row+size,col:col+size]
     slp=slope[row:row+size,col:col+size]
+    #blocks invalid cells and slopes above the limit
     blocked=(~np.isfinite(elev))|(~np.isfinite(slp))|(slp<0)|(slp>limit)
     grid=blocked.astype(int)
+    #adds a slope penalty to each five metre step
     cost=5*(1+weight*slp/limit)
     cost[blocked]=np.inf
     return elev,slp,grid,cost
@@ -49,6 +54,7 @@ def valid(grid,state):
 def neighbors(grid,state):
     r,c=state
     result=[]
+    #checks right, down, left and up in order
     for dr,dc in [(0,1),(1,0),(0,-1),(-1,0)]:
         node=(r+dr,c+dc)
         if valid(grid,node):
@@ -56,11 +62,13 @@ def neighbors(grid,state):
     return result
 
 def heuristic(node,goal):
+    #estimates remaining cost using manhattan distance
     return 5*(abs(node[0]-goal[0])+abs(node[1]-goal[1]))
 
 def reconstruct(parent,goal):
     path=[]
     node=goal
+    #follows parent links back to the start
     while node is not None:
         path.append(node)
         node=parent[node]
@@ -71,6 +79,7 @@ def bfs(grid,cost,start,goal):
     parent={start:None}
     explored=[]
     while queue:
+        #visits cells in queue order
         node=queue.pop(0)
         explored.append(node)
         if node==goal:
@@ -87,6 +96,7 @@ def greedy(grid,cost,start,goal):
     explored=[]
     h={start:heuristic(start,goal)}
     while open_list:
+        #chooses the lowest estimated cost to the goal
         best_node=open_list[0]
         for node in open_list:
             if h[node]<h[best_node]:
@@ -109,6 +119,7 @@ def ucs(grid,cost,start,goal):
     g={start:0}
     parent={start:None}
     while open_list:
+        #chooses the cheapest route so far
         best_node=open_list[0]
         for node in open_list:
             if g[node]<g[best_node]:
@@ -120,6 +131,7 @@ def ucs(grid,cost,start,goal):
         visited.add(best_node)
         for child in neighbors(grid,best_node):
             new_cost=g[best_node]+cost[child]
+            #updates the route if a cheaper one appears
             if child not in visited and (child not in g or new_cost<g[child]):
                 if child not in g:
                     open_list.append(child)
@@ -135,6 +147,7 @@ def astar(grid,cost,start,goal):
     h={start:heuristic(start,goal)}
     parent={start:None}
     while open_list:
+        #combines the cost so far with the estimated cost left
         best_node=open_list[0]
         for node in open_list:
             if g[node]+h[node]<g[best_node]+h[best_node]:
@@ -160,6 +173,7 @@ def run_search(name, grid, cost, start, goal):
 
     functions = {'BFS': bfs, 'UCS': ucs, 'Greedy': greedy, 'A*': astar}
 
+    #times the search and path reconstruction
     t = time.perf_counter()
     path, explored = functions[name](grid, cost, start, goal)
     elapsed = time.perf_counter() - t
@@ -169,6 +183,7 @@ def run_search(name, grid, cost, start, goal):
                   runtime_ms=elapsed * 1000, path=path, explored=explored)
 
     if path:
+        #counts moves and skips the starting cell cost
         result['distance_m'] = 5 * (len(path) - 1)
         result['path_cost'] = float(sum(cost[p] for p in path[1:]))
 
@@ -184,17 +199,17 @@ def plot_routes(elev,slope,grid,start,goal,results):
     fig,axes=plt.subplots(2,3,figsize=(13,8),constrained_layout=True)
     axes=axes.ravel()
 
-    # elevation map
+    #shows elevation in metres
     im=axes[0].imshow(elev,cmap='terrain')
     fig.colorbar(im,ax=axes[0],label='Elevation (m)',shrink=.8)
     axes[0].set_title('NASA elevation')
 
-    # slope map
+    #shows slope in degrees
     im=axes[1].imshow(slope,cmap='viridis',vmin=0)
     fig.colorbar(im,ax=axes[1],label='Slope (degrees)',shrink=.8)
     axes[1].set_title('NASA slope')
 
-    # one plot per algorithm
+    #pairs each remaining plot with one algorithm
     for ax,result in zip(axes[2:],results):
         ax.imshow(grid,cmap='gray_r',vmin=0,vmax=1)
         explored=result['explored']
@@ -231,18 +246,21 @@ def select_regions(elevation, slope, seed=211):
     for row in range(0, slope.shape[0] - 99, 100):
         for col in range(0, slope.shape[1] - 99, 100):
             _, _, grid, _ = prepare(elevation, slope, row, col)
+            #measures difficulty by the percentage of blocked cells
             pct = 100 * grid.mean()
             category = 'easy' if pct < 5 else 'moderate' if pct < 20 else 'difficult' if pct < 50 else 'extreme'
             if np.count_nonzero(grid == 0) >= 2:
                 groups[category].append((row, col))
 
     selected = []
+    #samples up to five regions per category
     for category, cells in groups.items():
         for row, col in rng.sample(cells, min(5, len(cells))):
             selected.append((category, row, col))
     return selected
 
 def check_results(grid,cost,start,goal,results):
+    #checks that all searches agree on reachability
     assert len({r['found'] for r in results})==1
     for result in results:
         path=result['path']
@@ -264,10 +282,12 @@ def check_results(grid,cost,start,goal,results):
         assert np.isclose(result['path_cost'],total_cost)
         assert results[0]['distance_m']<=result['distance_m']
 
+    #checks that ucs and a* agree on route cost
     if results[0]['found']:
         assert np.isclose(results[1]['path_cost'],results[3]['path_cost'])
 
 def benchmark(elevation,slope,pairs=10,seed=211):
+    #uses a fixed seed to repeat the same trials
     rng=random.Random(seed)
     records=[]
 
@@ -305,6 +325,7 @@ def benchmark(elevation,slope,pairs=10,seed=211):
 
 def summary(df):
     grouped=df.groupby('algorithm')
+    #excludes missing distances and costs from their averages
     result=grouped.agg(
         runs=('found','size'),
         success_rate=('found','mean'),
@@ -325,12 +346,12 @@ if __name__=='__main__':
     elevation,slope=load_terrain()
     out.mkdir(exist_ok=True)
 
-    # run benchmark
+    #saves one row per algorithm and trial
     df=benchmark(elevation,slope)
     df.to_csv(out/'benchmark.csv',index=False)
     print(summary(df))
 
-    # generate example route
+    #finds a reachable example in a moderate region
     if 'plot_routes' not in globals():
         raise SystemExit
 
