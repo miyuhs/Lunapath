@@ -182,24 +182,46 @@ def table(results):
 
 def plot_routes(elev,slope,grid,start,goal,results):
     fig,axes=plt.subplots(2,3,figsize=(13,8),constrained_layout=True)
-    im=axes[0,0].imshow(elev,cmap='terrain')
-    fig.colorbar(im,ax=axes[0,0],label='Elevation (m)',shrink=.8)
-    axes[0,0].set_title('NASA elevation')
-    im=axes[0,1].imshow(slope,cmap='viridis',vmin=0)
-    fig.colorbar(im,ax=axes[0,1],label='Slope (degrees)',shrink=.8)
-    axes[0,1].set_title('NASA slope')
-    for ax,result in zip([axes[0,2],*axes[1]],results):
+    axes=axes.ravel()
+
+    # elevation map
+    im=axes[0].imshow(elev,cmap='terrain')
+    fig.colorbar(im,ax=axes[0],label='Elevation (m)',shrink=.8)
+    axes[0].set_title('NASA elevation')
+
+    # slope map
+    im=axes[1].imshow(slope,cmap='viridis',vmin=0)
+    fig.colorbar(im,ax=axes[1],label='Slope (degrees)',shrink=.8)
+    axes[1].set_title('NASA slope')
+
+    # one plot per algorithm
+    for ax,result in zip(axes[2:],results):
         ax.imshow(grid,cmap='gray_r',vmin=0,vmax=1)
         explored=result['explored']
-        if explored:
-            ax.scatter([p[1] for p in explored],[p[0] for p in explored],s=2,c='skyblue',alpha=.45)
         path=result['path']
+
+        if explored:
+            rows=[p[0] for p in explored]
+            cols=[p[1] for p in explored]
+            ax.scatter(cols,rows,s=2,c='skyblue',alpha=.45)
+
         if path:
-            ax.plot([p[1] for p in path],[p[0] for p in path],color='darkgreen',linewidth=1.5)
-        ax.scatter([start[1],goal[1]],[start[0],goal[0]],c=['green','red'],s=35,edgecolors='white')
-        ax.set_title(f"{result['algorithm']} | {result['expanded']} visited"+(' | no route' if not path else ''))
-    for ax in axes.flat:
-        ax.set_xlabel('Column');ax.set_ylabel('Row')
+            rows=[p[0] for p in path]
+            cols=[p[1] for p in path]
+            ax.plot(cols,rows,color='darkgreen',linewidth=1.5)
+
+        ax.scatter([start[1],goal[1]],[start[0],goal[0]],
+                   c=['green','red'],s=35,edgecolors='white')
+
+        title=f"{result['algorithm']} | {result['expanded']} visited"
+        if not path:
+            title+=' | no route'
+        ax.set_title(title)
+
+    for ax in axes:
+        ax.set_xlabel('Column')
+        ax.set_ylabel('Row')
+
     fig.suptitle('LunaPath | black: blocked • blue: explored • green: route • red: goal')
     return fig
 
