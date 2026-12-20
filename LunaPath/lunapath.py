@@ -20,7 +20,6 @@ def load_terrain():
             raise ValueError('Expected north-up 5 m pixels')
         transform=surf.transform
         crs=surf.crs
-        #replaces missing elevations with nan
         elevation=surf.read(1,masked=True).astype(float).filled(np.nan)
 
     with rasterio.open(slp_file) as slp:
@@ -32,7 +31,6 @@ def load_terrain():
     return elevation,slope
 
 def prepare(elevation,slope,row,col,size=100,limit=20,weight=2):
-    #checks grid boundaries using the crop size
     if size<1 or row<0 or col<0 or row+size>slope.shape[0] or col+size>slope.shape[1]:
         raise ValueError('Crop outside terrain')
     if not 0<limit<=90 or weight<0 or not np.isfinite(weight):
@@ -54,7 +52,6 @@ def valid(grid,state):
 def neighbors(grid,state):
     r,c=state
     result=[]
-    #checks right, down, left and up in order
     for dr,dc in [(0,1),(1,0),(0,-1),(-1,0)]:
         node=(r+dr,c+dc)
         if valid(grid,node):
@@ -79,7 +76,6 @@ def bfs(grid,cost,start,goal):
     parent={start:None}
     explored=[]
     while queue:
-        #visits cells in queue order
         node=queue.pop(0)
         explored.append(node)
         if node==goal:
@@ -131,7 +127,6 @@ def ucs(grid,cost,start,goal):
         visited.add(best_node)
         for child in neighbors(grid,best_node):
             new_cost=g[best_node]+cost[child]
-            #updates the route if a cheaper one appears
             if child not in visited and (child not in g or new_cost<g[child]):
                 if child not in g:
                     open_list.append(child)
@@ -199,17 +194,14 @@ def plot_routes(elev,slope,grid,start,goal,results):
     fig,axes=plt.subplots(2,3,figsize=(13,8),constrained_layout=True)
     axes=axes.ravel()
 
-    #shows elevation in metres
     im=axes[0].imshow(elev,cmap='terrain')
     fig.colorbar(im,ax=axes[0],label='Elevation (m)',shrink=.8)
     axes[0].set_title('NASA elevation')
 
-    #shows slope in degrees
     im=axes[1].imshow(slope,cmap='viridis',vmin=0)
     fig.colorbar(im,ax=axes[1],label='Slope (degrees)',shrink=.8)
     axes[1].set_title('NASA slope')
 
-    #pairs each remaining plot with one algorithm
     for ax,result in zip(axes[2:],results):
         ax.imshow(grid,cmap='gray_r',vmin=0,vmax=1)
         explored=result['explored']
@@ -253,7 +245,6 @@ def select_regions(elevation, slope, seed=211):
                 groups[category].append((row, col))
 
     selected = []
-    #samples up to five regions per category
     for category, cells in groups.items():
         for row, col in rng.sample(cells, min(5, len(cells))):
             selected.append((category, row, col))
@@ -282,7 +273,6 @@ def check_results(grid,cost,start,goal,results):
         assert np.isclose(result['path_cost'],total_cost)
         assert results[0]['distance_m']<=result['distance_m']
 
-    #checks that ucs and a* agree on route cost
     if results[0]['found']:
         assert np.isclose(results[1]['path_cost'],results[3]['path_cost'])
 
@@ -346,12 +336,10 @@ if __name__=='__main__':
     elevation,slope=load_terrain()
     out.mkdir(exist_ok=True)
 
-    #saves one row per algorithm and trial
     df=benchmark(elevation,slope)
     df.to_csv(out/'benchmark.csv',index=False)
     print(summary(df))
 
-    #finds a reachable example in a moderate region
     if 'plot_routes' not in globals():
         raise SystemExit
 

@@ -14,7 +14,6 @@ for category, row, col in select_regions(elevation, slope):
     #finds open cells at the strictest slope limit
     _, _, base, _ = prepare(elevation, slope, row, col, limit=15)
     free = np.argwhere(base == 0)
-    #skips regions without two distinct endpoints
     if len(free) < 2:
         continue
     start, goal = tuple(map(int, free[0])), tuple(map(int, free[-1]))

@@ -29,7 +29,6 @@ def clear_points():
     state.points=[]
     state.results=[]
 
-#prepares the initial map once per session
 first_load="terrain_data" not in state
 if first_load:
     state.settings=(1500,1500,100,20.0,2.0)
@@ -60,7 +59,6 @@ with st.sidebar:
         else:
             state.settings=(row,col,size,limit,weight)
             state.terrain_data=terrain_data
-            #clears the old route when terrain changes
             clear_points()
 
     st.caption("Cells above the slope limit or missing terrain data are blocked.")
@@ -87,7 +85,6 @@ def click():
         st.toast("Choose a traversable cell.")
         return
 
-    #rejects a goal that matches the start
     if len(state.points)==1 and point==state.points[0]:
         st.toast("Choose a different goal.")
         return
@@ -103,7 +100,6 @@ def draw(result,layer,show_explored):
     fig=Figure(figsize=(7,7),dpi=120)
     ax=fig.add_axes([0,0,1,1])
     colors=LinearSegmentedColormap.from_list("ridge",["#24455f","#468b99","#abd6c7","#f6d59d","#d67b57"])
-    #shows masked cells in dark blue
     colors.set_bad("#080e1c")
     if layer=="Slope":
         values=slp
@@ -112,12 +108,10 @@ def draw(result,layer,show_explored):
     ax.imshow(np.ma.masked_where(grid==1,values),cmap=colors,interpolation="nearest")
     if result:
         if show_explored:
-            #splits grid coordinates into rows and columns for plotting
             rows,cols=zip(*result["explored"])
             ax.scatter(cols,rows,s=min(30,(300/size)**2),color="#c6e4ff",alpha=.4)
         if result["path"]:
             rows,cols=zip(*result["path"])
-            #draws a dark outline under the yellow route
             ax.plot(cols,rows,color="#10233f",lw=6)
             ax.plot(cols,rows,color="#fff49b",lw=3)
     for (r,c),color in zip(state.points,["#34edbb","#ff846a"]):
@@ -136,7 +130,6 @@ with controls:
             point=state.points[i] if i<len(state.points) else "Select on map"
             st.write(f"**{label}**  {point}")
         st.caption("Click the map to set a start and goal (row, column). A third click starts over.")
-        #enables searches once both points are selected
         if len(state.points)==2:
             ready=True
         else:
@@ -177,13 +170,11 @@ with map_panel:
     layer=left.radio("Map layer",["Slope","Elevation"],horizontal=True,label_visibility="collapsed")
     show_explored=right.toggle("Show explored cells")
     st.caption(f"Origin ({row}, {col}) · {size*5} × {size*5} m · {grid.mean():.1%} blocked")
-    #passes each map click to the point selection function
     streamlit_image_coordinates(draw(result,layer,show_explored),key="terrain_map",
         width="stretch",cursor="crosshair",on_click=click,png_compression_level=3)
     st.caption("Blue → amber · low to high   |   Black · blocked   |   Yellow · route")
 
 
-#shows the comparison table after a multi-algorithm search
 if len(state.results)>1:
     st.subheader("Algorithm comparison")
     st.caption("Change the algorithm above to view each route on the map.")

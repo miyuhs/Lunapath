@@ -9,6 +9,7 @@ Use Python 3.10 or newer. Activate your Python environment and run these command
 ```sh
 cd LunaPath
 python -m pip install -r requirements.txt
+python test_lunapath.py
 python -m streamlit run app.py
 ```
 

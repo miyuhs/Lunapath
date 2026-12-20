@@ -1,4 +1,3 @@
-#supports terrain processing, plotting and analysis
 numpy
 pandas
 matplotlib
